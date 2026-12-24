@@ -1,0 +1,13 @@
+{
+  "name": "encontro-acessivel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Encontro acessível tipo Tinder para pessoas cegas",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

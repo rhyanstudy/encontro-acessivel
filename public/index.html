@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Encontro Acessível</title>
+  <meta name="description" content="Encontros por voz e teclado, feito para pessoas cegas.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
+
+  <header class="topo">
+    <h1>Encontro Acessível</h1>
+    <p class="subtitulo">Conheça pessoas por voz e teclado. Sem depender da visão.</p>
+  </header>
+
+  <nav aria-label="Seções do programa">
+    <ul class="menu">
+      <li><a href="#inicio">Início</a></li>
+      <li><a href="#descobrir" id="link-descobrir" hidden>Descobrir</a></li>
+      <li><a href="#matches" id="link-matches" hidden>Meus matches</a></li>
+      <li><a href="#conversa" id="link-conversa" hidden>Conversa</a></li>
+      <li><a href="#ajuda">Ajuda</a></li>
+    </ul>
+  </nav>
+
+  <div id="anuncio" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
+  <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <main id="conteudo">
+    <section id="inicio" aria-labelledby="titulo-inicio">
+      <h2 id="titulo-inicio">Criar seu perfil</h2>
+      <p>Preencha os campos. Depois use Tab para avançar e Enter para confirmar.</p>
+
+      <form id="form-perfil" novalidate>
+        <div class="campo">
+          <label for="nome">Nome</label>
+          <input id="nome" name="nome" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="ajuda-nome">
+          <p id="ajuda-nome" class="ajuda">Como você quer ser chamado.</p>
+        </div>
+
+        <div class="campo">
+          <label for="idade">Idade</label>
+          <input id="idade" name="idade" type="number" min="18" max="99" inputmode="numeric" required aria-required="true" aria-describedby="ajuda-idade">
+          <p id="ajuda-idade" class="ajuda">Somente maiores de 18 anos.</p>
+        </div>
+
+        <div class="campo">
+          <label for="cidade">Cidade</label>
+          <input id="cidade" name="cidade" type="text" autocomplete="address-level2" maxlength="60" aria-describedby="ajuda-cidade">
+          <p id="ajuda-cidade" class="ajuda">Opcional.</p>
+        </div>
+
+        <div class="campo">
+          <label for="bio">Sobre você</label>
+          <textarea id="bio" name="bio" rows="4" maxlength="400" required aria-required="true" aria-describedby="ajuda-bio"></textarea>
+          <p id="ajuda-bio" class="ajuda">Uma frase ou duas sobre o que você gosta.</p>
+        </div>
+
+        <div class="campo">
+          <label for="interesses">Interesses</label>
+          <input id="interesses" name="interesses" type="text" maxlength="120" aria-describedby="ajuda-interesses">
+          <p id="ajuda-interesses" class="ajuda">Separe por vírgula. Exemplo: música, livros, café.</p>
+        </div>
+
+        <p id="erro-form" class="erro" role="alert" hidden></p>
+
+        <div class="acoes">
+          <button type="submit">Entrar e começar</button>
+          <button type="button" id="btn-ouvir-inicio">Ouvir instruções</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="descobrir" aria-labelledby="titulo-descobrir" hidden>
+      <h2 id="titulo-descobrir" tabindex="-1">Descobrir pessoas</h2>
+      <p id="saudacao"></p>
+
+      <article id="cartao" class="cartao" aria-labelledby="nome-pessoa" tabindex="-1">
+        <h3 id="nome-pessoa">Nenhuma pessoa no momento</h3>
+        <p id="dados-pessoa"></p>
+        <p id="bio-pessoa"></p>
+        <p id="interesses-pessoa"></p>
+      </article>
+
+      <p id="fila" class="ajuda"></p>
+
+      <div class="acoes acoes-principais" role="group" aria-label="Ações do perfil atual">
+        <button type="button" id="btn-ouvir-perfil">Ouvir perfil. Tecla Espaço</button>
+        <button type="button" id="btn-curtir">Curtir. Tecla L ou seta direita</button>
+        <button type="button" id="btn-passar">Passar. Tecla D ou seta esquerda</button>
+        <button type="button" id="btn-voz" aria-pressed="false">Ativar comando de voz</button>
+        <button type="button" id="btn-reportar-perfil">Reportar este perfil</button>
+        <button type="button" id="btn-bloquear-perfil">Bloquear este perfil</button>
+      </div>
+
+      <div class="campo">
+        <label for="comando">Comando por texto</label>
+        <input id="comando" type="text" aria-describedby="ajuda-comando" autocomplete="off">
+        <p id="ajuda-comando" class="ajuda">Digite curtir, passar, ouvir, matches, reportar, bloquear ou ajuda e pressione Enter.</p>
+      </div>
+    </section>
+
+    <section id="matches" aria-labelledby="titulo-matches" hidden>
+      <h2 id="titulo-matches" tabindex="-1">Meus matches</h2>
+      <p id="resumo-matches">Você ainda não tem matches.</p>
+      <ul id="lista-matches" class="lista-matches"></ul>
+      <button type="button" id="btn-atualizar-matches">Atualizar matches</button>
+    </section>
+
+    <section id="conversa" aria-labelledby="titulo-conversa" hidden>
+      <h2 id="titulo-conversa" tabindex="-1">Conversa</h2>
+      <p id="conversa-com">Escolha um match para conversar.</p>
+      <ol id="lista-mensagens" class="lista-mensagens" aria-live="polite"></ol>
+      <form id="form-mensagem">
+        <div class="campo">
+          <label for="texto-mensagem">Sua mensagem</label>
+          <textarea id="texto-mensagem" rows="3" maxlength="500" aria-describedby="ajuda-mensagem"></textarea>
+          <p id="ajuda-mensagem" class="ajuda">Não envie senha, código, dinheiro nem links.</p>
+        </div>
+        <div class="acoes">
+          <button type="submit">Enviar mensagem</button>
+          <button type="button" id="btn-ouvir-conversa">Ouvir conversa</button>
+          <button type="button" id="btn-reportar-conversa">Reportar esta pessoa</button>
+          <button type="button" id="btn-bloquear-conversa">Bloquear esta pessoa</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="ajuda" aria-labelledby="titulo-ajuda">
+      <h2 id="titulo-ajuda">Ajuda de uso</h2>
+      <ul>
+        <li>Tab e Shift Tab mudam o foco.</li>
+        <li>Enter ativa o botão ou o link em foco.</li>
+        <li>Na tela de descobrir: L ou seta direita curte. D ou seta esquerda passa.</li>
+        <li>Espaço ouve o perfil atual.</li>
+        <li>M abre a lista de matches.</li>
+        <li>H ouve esta ajuda.</li>
+        <li>No celular, use os botões grandes. Também dá para falar os comandos.</li>
+        <li>Comando de voz, se o navegador permitir: diga curtir, passar, ouvir, matches, reportar, bloquear ou ajuda.</li>
+        <li>O programa fala em voz alta o que aparece na tela.</li>
+        <li>Perfis e mensagens com golpe, assédio ou pedido de dado sensível são bloqueados.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Encontro Acessível. Use teclado, leitor de tela, toque ou voz.</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
