@@ -38,21 +38,133 @@ const els = {
   textoMensagem: document.getElementById("texto-mensagem")
 };
 
+let vozBrasileira = null;
+let falaPendente = 0;
+let audioAtual = null;
+
+function langNormalizado(lang) {
+  return String(lang || "").toLowerCase().replace(/_/g, "-");
+}
+
+function pontuarVoz(voz) {
+  const lang = langNormalizado(voz.lang);
+  const nome = String(voz.name || "").toLowerCase();
+  if (!lang.startsWith("pt") && !/portugu/.test(nome)) return -1;
+  let pontos = 0;
+  if (lang === "pt-br") pontos += 120;
+  else if (lang.startsWith("pt-br")) pontos += 110;
+  else if (lang.startsWith("pt")) pontos += 40;
+  if (/brasil|brazil|brazilian|pt-br/.test(nome)) pontos += 35;
+  if (/maria|francisca|ant[oô]nio|antonio|luciana|vit[oó]ria|daniel|heloisa|heloísa/.test(nome)) pontos += 18;
+  if (/google português do brasil|microsoft maria|microsoft daniel/.test(nome)) pontos += 25;
+  if (lang === "pt-pt" || /portugal|europeu/.test(nome)) pontos -= 40;
+  if (voz.localService) pontos += 4;
+  return pontos;
+}
+
+function escolherVozBrasileira() {
+  if (!("speechSynthesis" in window)) return null;
+  const vozes = window.speechSynthesis.getVoices() || [];
+  const escolhida = vozes
+    .map((voz) => ({ voz, pontos: pontuarVoz(voz) }))
+    .filter((item) => item.pontos >= 0)
+    .sort((a, b) => b.pontos - a.pontos)[0];
+  vozBrasileira = escolhida ? escolhida.voz : null;
+  return vozBrasileira;
+}
+
+function emitirFala(frase) {
+  const fala = new SpeechSynthesisUtterance(frase);
+  const voz = vozBrasileira || escolherVozBrasileira();
+  fala.lang = "pt-BR";
+  fala.rate = 1;
+  fala.pitch = 1;
+  if (voz) {
+    fala.voice = voz;
+    fala.lang = langNormalizado(voz.lang).startsWith("pt-br") ? "pt-BR" : (voz.lang || "pt-BR");
+  }
+  window.speechSynthesis.speak(fala);
+}
+
+function prepararVozFalada() {
+  if (!("speechSynthesis" in window)) return;
+  escolherVozBrasileira();
+  window.speechSynthesis.addEventListener("voiceschanged", () => {
+    escolherVozBrasileira();
+  });
+  window.speechSynthesis.getVoices();
+}
+
+function pararAudio() {
+  if (audioAtual) {
+    audioAtual.pause();
+    audioAtual.removeAttribute("src");
+    audioAtual.load();
+    audioAtual = null;
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+function partesDaFala(frase) {
+  if (frase.length <= 280) return [frase];
+  const partes = [];
+  let atual = "";
+  for (const pedaco of frase.split(/(?<=[.!?])\s+/)) {
+    if ((atual + " " + pedaco).trim().length > 280 && atual) {
+      partes.push(atual.trim());
+      atual = pedaco;
+    } else {
+      atual = `${atual} ${pedaco}`.trim();
+    }
+  }
+  if (atual) partes.push(atual.trim());
+  return partes;
+}
+
+async function tocarParte(texto, pedido) {
+  const resposta = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: texto, lang: "pt-BR", voice: "pt-BR-FranciscaNeural" })
+  });
+  if (!resposta.ok) throw new Error("voz do servidor indisponível");
+  const blob = await resposta.blob();
+  if (pedido !== falaPendente) return;
+  const url = URL.createObjectURL(blob);
+  audioAtual = new Audio(url);
+  audioAtual.preload = "auto";
+  await audioAtual.play();
+  await new Promise((resolve, reject) => {
+    audioAtual.onended = resolve;
+    audioAtual.onerror = reject;
+  });
+  URL.revokeObjectURL(url);
+}
+
+async function falarServidor(frase, pedido) {
+  for (const parte of partesDaFala(frase)) {
+    if (pedido !== falaPendente) return;
+    await tocarParte(parte, pedido);
+  }
+}
+
+function falarNavegador(frase) {
+  const voz = escolherVozBrasileira();
+  if (!voz || !langNormalizado(voz.lang).startsWith("pt")) return;
+  emitirFala(frase);
+}
+
 function falar(texto, urgente) {
   const frase = String(texto || "").trim();
   if (!frase) return;
   els.anuncio.textContent = frase;
   els.status.textContent = frase;
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-    const fala = new SpeechSynthesisUtterance(frase);
-    fala.lang = "pt-BR";
-    fala.rate = 1;
-    const vozes = window.speechSynthesis.getVoices();
-    const vozPt = vozes.find((voz) => voz.lang && voz.lang.toLowerCase().startsWith("pt"));
-    if (vozPt) fala.voice = vozPt;
-    window.speechSynthesis.speak(fala);
-  }
+  const pedido = ++falaPendente;
+  pararAudio();
+  falarServidor(frase, pedido).catch(() => {
+    if (pedido !== falaPendente) return;
+    falarNavegador(frase);
+  });
   if (urgente) els.anuncio.setAttribute("aria-live", "assertive");
 }
 
@@ -474,5 +586,6 @@ document.addEventListener("keydown", (evento) => {
   }
 });
 
+prepararVozFalada();
 prepararVoz();
 falar("Encontro Acessível carregado. Preencha o formulário para começar. Pressione o botão Ouvir instruções se quiser ouvir o passo a passo.");

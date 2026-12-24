@@ -2,6 +2,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
+const { MsEdgeTTS, OUTPUT_FORMAT } = require("msedge-tts");
 const { createFraudEngine } = require("./fraud");
 
 const PORT = Number(process.env.PORT) || 3847;
@@ -75,6 +76,8 @@ const users = new Map();
 const swipes = new Map();
 const matches = [];
 const messages = [];
+const ttsHits = new Map();
+const TTS_VOICE = "pt-BR-FranciscaNeural";
 
 for (const profile of seedProfiles) {
   users.set(profile.id, {
@@ -176,6 +179,31 @@ function requireUser(userId, token) {
   return user;
 }
 
+function ttsAllowed(ip) {
+  const now = Date.now();
+  const recent = (ttsHits.get(ip) || []).filter((item) => now - item < 60000);
+  if (recent.length >= 40) {
+    ttsHits.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  ttsHits.set(ip, recent);
+  return true;
+}
+
+async function synthesizePortuguese(text) {
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(TTS_VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const { audioStream } = await tts.toStream(text);
+  const chunks = [];
+  try {
+    for await (const chunk of audioStream) chunks.push(chunk);
+  } finally {
+    tts.close();
+  }
+  return Buffer.concat(chunks);
+}
+
 function serveStatic(req, res) {
   const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
   const relative = urlPath === "/" ? "/index.html" : urlPath;
@@ -220,8 +248,36 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         users: users.size,
         matches: matches.length,
-        blocked: [...users.values()].filter((user) => user.blocked).length
+        blocked: [...users.values()].filter((user) => user.blocked).length,
+        voice: { lang: "pt-BR", name: TTS_VOICE }
       });
+      return;
+    }
+
+    if (url.pathname === "/api/tts" && req.method === "POST") {
+      const body = await readBody(req);
+      const text = String(body.text || "").replace(/\s+/g, " ").trim();
+      if (!text) {
+        json(res, 400, { error: "Texto vazio." });
+        return;
+      }
+      if (text.length > 1200) {
+        json(res, 400, { error: "Texto longo demais para a voz." });
+        return;
+      }
+      if (!ttsAllowed(ip)) {
+        json(res, 429, { error: "Muitas falas seguidas. Espere um pouco." });
+        return;
+      }
+      const audio = await synthesizePortuguese(text);
+      res.writeHead(200, {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+        "X-Voice-Lang": "pt-BR",
+        "X-Voice-Name": TTS_VOICE
+      });
+      res.end(audio);
       return;
     }
 
