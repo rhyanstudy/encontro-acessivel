@@ -11,6 +11,7 @@
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
 
+  <div class="pagina">
   <header class="topo">
     <h1>Encontro Acessível</h1>
     <p class="subtitulo">Conheça pessoas por voz e teclado. Sem depender da visão.</p>
@@ -18,6 +19,7 @@
 
   <nav aria-label="Seções do programa">
     <ul class="menu">
+      <li><a href="#som">Ativar som</a></li>
       <li><a href="#inicio">Início</a></li>
       <li><a href="#descobrir" id="link-descobrir" hidden>Descobrir</a></li>
       <li><a href="#matches" id="link-matches" hidden>Meus matches</a></li>
@@ -30,6 +32,12 @@
   <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <main id="conteudo">
+    <section id="som" aria-labelledby="titulo-som">
+      <h2 id="titulo-som">Som do site</h2>
+      <p id="ajuda-som">No celular, o navegador só libera o áudio depois de um toque. Toque no botão para ouvir em português do Brasil.</p>
+      <button type="button" id="btn-ativar-som" aria-describedby="ajuda-som" aria-pressed="false">Ativar som</button>
+    </section>
+
     <section id="inicio" aria-labelledby="titulo-inicio">
       <h2 id="titulo-inicio">Criar seu perfil</h2>
       <p>Preencha os campos. Depois use Tab para avançar e Enter para confirmar.</p>
@@ -140,6 +148,7 @@
         <li>H ouve esta ajuda.</li>
         <li>No celular, use os botões grandes. Também dá para falar os comandos.</li>
         <li>Comando de voz, se o navegador permitir: diga curtir, passar, ouvir, matches, reportar, bloquear ou ajuda.</li>
+        <li>No celular, toque primeiro em Ativar som. Sem esse toque o navegador bloqueia o áudio.</li>
         <li>O programa fala em voz alta o que aparece na tela.</li>
         <li>Perfis e mensagens com golpe, assédio ou pedido de dado sensível são bloqueados.</li>
       </ul>
@@ -149,6 +158,7 @@
   <footer>
     <p>Encontro Acessível. Use teclado, leitor de tela, toque ou voz.</p>
   </footer>
+  </div>
 
   <script src="/app.js"></script>
 </body>

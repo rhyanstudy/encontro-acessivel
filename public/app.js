@@ -7,7 +7,8 @@ const state = {
   conversaCom: null,
   mensagens: [],
   listening: false,
-  recognition: null
+  recognition: null,
+  somAtivo: false
 };
 
 const els = {
@@ -41,6 +42,10 @@ const els = {
 let vozBrasileira = null;
 let falaPendente = 0;
 let audioAtual = null;
+const player = new Audio();
+player.preload = "auto";
+player.setAttribute("playsinline", "true");
+player.setAttribute("webkit-playsinline", "true");
 
 function langNormalizado(lang) {
   return String(lang || "").toLowerCase().replace(/_/g, "-");
@@ -96,13 +101,26 @@ function prepararVozFalada() {
 }
 
 function pararAudio() {
+  player.pause();
   if (audioAtual) {
     audioAtual.pause();
-    audioAtual.removeAttribute("src");
-    audioAtual.load();
     audioAtual = null;
   }
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+async function desbloquearAudio() {
+  const silencio = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  player.src = silencio;
+  player.volume = 1;
+  await player.play();
+  player.pause();
+  state.somAtivo = true;
+  const botao = document.getElementById("btn-ativar-som");
+  if (botao) {
+    botao.textContent = "Som ativado. Toque para ouvir de novo";
+    botao.setAttribute("aria-pressed", "true");
+  }
 }
 
 function partesDaFala(frase) {
@@ -131,12 +149,12 @@ async function tocarParte(texto, pedido) {
   const blob = await resposta.blob();
   if (pedido !== falaPendente) return;
   const url = URL.createObjectURL(blob);
-  audioAtual = new Audio(url);
-  audioAtual.preload = "auto";
-  await audioAtual.play();
+  player.src = url;
+  audioAtual = player;
+  await player.play();
   await new Promise((resolve, reject) => {
-    audioAtual.onended = resolve;
-    audioAtual.onerror = reject;
+    player.onended = resolve;
+    player.onerror = reject;
   });
   URL.revokeObjectURL(url);
 }
@@ -159,13 +177,14 @@ function falar(texto, urgente) {
   if (!frase) return;
   els.anuncio.textContent = frase;
   els.status.textContent = frase;
+  if (urgente) els.anuncio.setAttribute("aria-live", "assertive");
+  if (!state.somAtivo) return;
   const pedido = ++falaPendente;
   pararAudio();
   falarServidor(frase, pedido).catch(() => {
     if (pedido !== falaPendente) return;
     falarNavegador(frase);
   });
-  if (urgente) els.anuncio.setAttribute("aria-live", "assertive");
 }
 
 function textoPerfil(pessoa) {
@@ -505,7 +524,19 @@ document.getElementById("form-mensagem").addEventListener("submit", async (event
   }
 });
 
-document.getElementById("btn-ouvir-inicio").addEventListener("click", () => {
+document.getElementById("btn-ativar-som").addEventListener("click", async () => {
+  try {
+    await desbloquearAudio();
+    falar("Som ativado. Encontro Acessível fala em português do Brasil. Preencha o formulário para começar.");
+  } catch (error) {
+    state.somAtivo = false;
+    falar("Não foi possível ativar o som. Toque de novo no botão Ativar som.", true);
+  }
+});
+document.getElementById("btn-ouvir-inicio").addEventListener("click", async () => {
+  if (!state.somAtivo) {
+    try { await desbloquearAudio(); } catch (error) {}
+  }
   falar("Bem-vindo ao Encontro Acessível. Preencha nome, idade, cidade, sobre você e interesses. Depois pressione Entrar e começar. Na próxima tela, L curte, D passa e Espaço ouve o perfil. No celular, toque nos botões grandes.");
 });
 document.getElementById("btn-ouvir-perfil").addEventListener("click", ouvirPerfil);
@@ -586,6 +617,16 @@ document.addEventListener("keydown", (evento) => {
   }
 });
 
+async function garantirSomNoPrimeiroToque() {
+  if (state.somAtivo) return;
+  try {
+    await desbloquearAudio();
+  } catch (error) {}
+}
+
+document.addEventListener("pointerdown", garantirSomNoPrimeiroToque, { once: true });
+document.addEventListener("keydown", garantirSomNoPrimeiroToque, { once: true });
+
 prepararVozFalada();
 prepararVoz();
-falar("Encontro Acessível carregado. Preencha o formulário para começar. Pressione o botão Ouvir instruções se quiser ouvir o passo a passo.");
+falar("Encontro Acessível carregado. Toque no botão Ativar som para ouvir em português. Depois preencha o formulário.");
